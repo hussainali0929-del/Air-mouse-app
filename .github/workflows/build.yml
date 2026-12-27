@@ -22,16 +22,14 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
-        with:
-          packages: 'platform-tools'
 
       - name: Install Android SDK 34
         run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
 
-      - name: Extract complete Quran project
+      - name: Extract latest uploaded Quran project
         run: |
           mkdir -p quran-project
-          unzip -o "quran (1).zip" -d quran-project
+          unzip -o "قرآن.zip المُعدل الاخير.zip" -d quran-project
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -46,6 +44,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Tilawa-full-project-debug-apk
+          name: Tilawa-latest-debug-apk
           path: quran-project/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
