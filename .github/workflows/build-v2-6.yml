@@ -1,0 +1,68 @@
+name: Build Tilawa v2.6 APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'quran-v2.6.zip'
+      - '.github/workflows/build-v2-6.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Extract v2.6 source
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p source
+          unzip -q quran-v2.6.zip -d source
+          WRAPPER="$(find "$GITHUB_WORKSPACE/source" -type f -name gradlew -print -quit)"
+          if [ -z "$WRAPPER" ]; then
+            echo "::error::No Gradle wrapper (gradlew) found in quran-v2.6.zip"
+            echo "Archive entries:"
+            find source -maxdepth 3 -type f | head -100
+            exit 1
+          fi
+          PROJECT_DIR="$(dirname "$WRAPPER")"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          chmod +x "$WRAPPER"
+
+      - name: Build debug APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_DIR"
+          ./gradlew --no-daemon --stacktrace assembleDebug
+
+      - name: Collect APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/apk-output"
+          find "$PROJECT_DIR" -type f -path '*/build/outputs/apk/*/*.apk' -exec cp {} "$GITHUB_WORKSPACE/apk-output/" \;
+          if [ -z "$(find "$GITHUB_WORKSPACE/apk-output" -name '*.apk' -print -quit)" ]; then
+            echo "::error::Build completed but no APK was found"
+            exit 1
+          fi
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Tilawa-v2.6-debug-apk
+          path: apk-output/*.apk
+          if-no-files-found: error
+          retention-days: 14
