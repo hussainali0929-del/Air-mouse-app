@@ -30,23 +30,35 @@ jobs:
           set -euo pipefail
           mkdir -p source
           unzip -q quran-v2.6.zip -d source
-          WRAPPER="$(find "$GITHUB_WORKSPACE/source" -type f -name gradlew -print -quit)"
-          if [ -z "$WRAPPER" ]; then
-            echo "::error::No Gradle wrapper (gradlew) found in quran-v2.6.zip"
-            echo "Archive entries:"
-            find source -maxdepth 3 -type f | head -100
+          PROJECT_FILE="$(find "$GITHUB_WORKSPACE/source" -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)"
+          if [ -z "$PROJECT_FILE" ]; then
+            echo "::error::No Gradle settings file found in quran-v2.6.zip"
+            find source -maxdepth 4 -type f | head -150
             exit 1
           fi
-          PROJECT_DIR="$(dirname "$WRAPPER")"
+          PROJECT_DIR="$(dirname "$PROJECT_FILE")"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          chmod +x "$WRAPPER"
+          echo "Project directory: $PROJECT_DIR"
+          echo "===== settings.gradle ====="
+          cat "$PROJECT_FILE"
+          for f in "$PROJECT_DIR/build.gradle" "$PROJECT_DIR/build.gradle.kts" "$PROJECT_DIR/app/build.gradle" "$PROJECT_DIR/app/build.gradle.kts" "$PROJECT_DIR/gradle.properties"; do
+            if [ -f "$f" ]; then echo "===== $f ====="; sed -n '1,240p' "$f"; fi
+          done
+
+      - name: Install Gradle
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL https://services.gradle.org/distributions/gradle-8.7-bin.zip -o /tmp/gradle.zip
+          unzip -q /tmp/gradle.zip -d /tmp
+          echo "/tmp/gradle-8.7/bin" >> "$GITHUB_PATH"
 
       - name: Build debug APK
         shell: bash
         run: |
           set -euo pipefail
           cd "$PROJECT_DIR"
-          ./gradlew --no-daemon --stacktrace assembleDebug
+          gradle --no-daemon --stacktrace assembleDebug
 
       - name: Collect APK
         shell: bash
