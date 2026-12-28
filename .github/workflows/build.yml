@@ -32,11 +32,9 @@ jobs:
       - name: Extract tablet Quran project
         run: |
           mkdir -p quran-project
-          unzip -o "quran-tablet.zip" -d quran-project
-          # The uploaded source omitted this Android view import; apply the compile fix.
-          sed -i '/^import android.view.ScaleGestureDetector$/a import android.view.GestureDetector' quran-project/app/src/main/java/com/quran/tilawa/Views.kt
+          unzip -o "quran-v1.9.zip 9الجديد.zip" -d quran-project
           test -f quran-project/settings.gradle
-          test -f quran-project/app/src/main/java/com/quran/tilawa/Spread.kt
+          test -f quran-project/app/src/main/java/com/quran/tilawa/FlipPager.kt
           test -f quran-project/app/build.gradle
           test -f quran-project/app/src/main/assets/quran.txt
           test -f quran-project/app/src/main/java/com/quran/tilawa/MainActivity.kt
@@ -54,6 +52,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Tilawa-Tablet-debug-apk
+          name: Tilawa-v1.9-debug-apk
           path: quran-project/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
