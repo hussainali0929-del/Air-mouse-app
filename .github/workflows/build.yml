@@ -1,4 +1,5 @@
 name: Build Tilawa APK
+# Retry after correcting Android SDK package setup
 
 on:
   push:
