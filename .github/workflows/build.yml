@@ -1,4 +1,4 @@
-name: Build Tilawa APK
+name: Build Tilawa Tablet APK
 
 on:
   push:
@@ -32,8 +32,9 @@ jobs:
       - name: Extract v1.4 Quran project
         run: |
           mkdir -p quran-project
-          unzip -o "quran-v1.4.zip الجديد هواي.zip" -d quran-project
+          unzip -o "quran-tablet.zip" -d quran-project
           test -f quran-project/settings.gradle
+          test -f quran-project/app/src/main/java/com/quran/tilawa/Spread.kt
           test -f quran-project/app/build.gradle
           test -f quran-project/app/src/main/assets/quran.txt
           test -f quran-project/app/src/main/java/com/quran/tilawa/MainActivity.kt
@@ -43,7 +44,7 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Build v1.4 APK
+      - name: Build tablet APK
         run: |
           cd quran-project
           gradle --no-daemon clean assembleDebug
@@ -51,6 +52,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Tilawa-v1.4-debug-apk
+          name: Tilawa-Tablet-debug-apk
           path: quran-project/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
