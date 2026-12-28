@@ -3,9 +3,6 @@ name: Build Tilawa APK
 on:
   push:
     branches: [ main ]
-    paths:
-      - 'قرآن.zip الجديد كلش.zip'
-      - '.github/workflows/build.yml'
   workflow_dispatch:
 
 permissions:
