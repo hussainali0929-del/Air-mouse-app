@@ -1,4 +1,4 @@
-name: Build Tilawa v2.1 APK
+name: Build Tilawa v2.5 APK
 
 on:
   push:
@@ -30,17 +30,22 @@ jobs:
       - name: Install Android SDK 34
         run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
 
-      - name: Extract v2.1 Quran project
+      - name: Extract v2.5 Quran project
         run: |
           mkdir -p quran-project
-          unzip -o "quran-v2.1.zip" -d quran-project
+          unzip -o "quran-v2.5.zip" -d quran-project
           test -f quran-project/settings.gradle
           test -f quran-project/build.gradle
           test -f quran-project/app/build.gradle
           test -f quran-project/app/src/main/java/com/quran/tilawa/MainActivity.kt
           test -f quran-project/app/src/main/java/com/quran/tilawa/FlipPager.kt
           test -f quran-project/app/src/main/java/com/quran/tilawa/GlassBar.kt
+          test -f quran-project/app/src/main/java/com/quran/tilawa/DuaSearch.kt
+          test -f quran-project/app/src/main/java/com/quran/tilawa/Views.kt
           test -f quran-project/app/src/main/assets/quran.txt
+          test -f quran-project/app/src/main/assets/dua_kumayl.txt
+          test -f quran-project/app/src/main/assets/ziyara_warith.txt
+          test -f quran-project/app/src/main/assets/ziyara_ashura.txt
           test -f quran-project/app/src/main/assets/hafs.ttf
           test -f quran-project/app/src/main/assets/thmanyah.otf
 
@@ -49,15 +54,15 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Build v2.1 debug APK
+      - name: Build v2.5 debug APK
         run: |
           cd quran-project
           gradle --no-daemon clean assembleDebug
 
-      - name: Upload v2.1 APK
+      - name: Upload v2.5 APK
         uses: actions/upload-artifact@v4
         with:
-          name: Tilawa-v2.1-debug-apk
+          name: Tilawa-v2.5-debug-apk
           path: quran-project/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
