@@ -29,10 +29,12 @@ jobs:
       - name: Install Android SDK 34
         run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
 
-      - name: Extract v1.4 Quran project
+      - name: Extract tablet Quran project
         run: |
           mkdir -p quran-project
           unzip -o "quran-tablet.zip" -d quran-project
+          # The uploaded source omitted this Android view import; apply the compile fix.
+          sed -i '/^import android.view.ScaleGestureDetector$/a import android.view.GestureDetector' quran-project/app/src/main/java/com/quran/tilawa/Views.kt
           test -f quran-project/settings.gradle
           test -f quran-project/app/src/main/java/com/quran/tilawa/Spread.kt
           test -f quran-project/app/build.gradle
