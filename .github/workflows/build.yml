@@ -1,7 +1,11 @@
 name: Build Tilawa APK
+
 on:
   push:
     branches: [ main ]
+    paths:
+      - 'قرآن.zip الجديد كلش.zip'
+      - '.github/workflows/build.yml'
   workflow_dispatch:
 
 permissions:
@@ -22,30 +26,31 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools
 
       - name: Install Android SDK 34
-        run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
+        run: sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
-      - name: Extract third uploaded Quran project
+      - name: Extract latest uploaded Quran project
         run: |
           mkdir -p quran-project
-          unzip -o "قرآن.zip  النسخة الثالثة.zip" -d quran-project
+          unzip -o "قرآن.zip الجديد كلش.zip" -d quran-project
+          test -f quran-project/settings.gradle
+          test -f quran-project/app/build.gradle
+          test -f quran-project/app/src/main/assets/quran.txt
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
-      - name: Build debug APK
+      - name: Verify Quran metadata and build APK
         run: |
           cd quran-project
-          gradle --no-daemon assembleDebug
+          gradle --no-daemon clean assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Tilawa-third-version-debug-apk
+          name: Tilawa-v1.3-debug-apk
           path: quran-project/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
