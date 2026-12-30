@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'myNotes-final-source.zip'
+      - 'mynotes-github .zip اهيرة.zip'
       - '.github/workflows/build-mynotes.yml'
 permissions:
   contents: read
@@ -19,12 +19,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Extract MyNotes source
+      - name: Extract latest MyNotes source
         shell: bash
         run: |
           set -euo pipefail
+          SOURCE_ZIP='mynotes-github .zip اهيرة.zip'
+          test -f "$SOURCE_ZIP"
           mkdir -p "$GITHUB_WORKSPACE/mynotes-source"
-          unzip -q myNotes-final-source.zip -d "$GITHUB_WORKSPACE/mynotes-source"
+          unzip -q "$SOURCE_ZIP" -d "$GITHUB_WORKSPACE/mynotes-source"
           echo "Archive contents:"
           find "$GITHUB_WORKSPACE/mynotes-source" -maxdepth 10 -type f | sort
           SETTINGS="$(find "$GITHUB_WORKSPACE/mynotes-source" -type f -name settings.gradle.kts -print -quit)"
@@ -32,7 +34,7 @@ jobs:
             SETTINGS="$(find "$GITHUB_WORKSPACE/mynotes-source" -type f -name settings.gradle -print -quit)"
           fi
           if [ -z "$SETTINGS" ]; then
-            echo "::error::No Gradle settings file found in MyNotes ZIP"
+            echo "::error::No Gradle settings file found in latest MyNotes ZIP"
             exit 1
           fi
           echo "PROJECT_DIR=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
@@ -49,11 +51,22 @@ jobs:
           echo '--- app build ---'
           cat app/build.gradle.kts 2>/dev/null || cat app/build.gradle
         working-directory: ${{ env.PROJECT_DIR }}
+      - name: Align Java bytecode target with Kotlin
+        shell: bash
+        run: |
+          cat > "$GITHUB_WORKSPACE/mynotes-jvm-target.init.gradle" <<'EOF'
+          allprojects {
+              tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
+                  sourceCompatibility = '17'
+                  targetCompatibility = '17'
+              }
+          }
+          EOF
       - name: Build debug APK
         shell: bash
         run: |
           set -o pipefail
-          gradle --no-daemon --stacktrace --info assembleDebug 2>&1 | tee "$GITHUB_WORKSPACE/mynotes-build.log"
+          gradle --no-daemon --init-script "$GITHUB_WORKSPACE/mynotes-jvm-target.init.gradle" --stacktrace --info assembleDebug 2>&1 | tee "$GITHUB_WORKSPACE/mynotes-build.log"
         working-directory: ${{ env.PROJECT_DIR }}
       - name: Upload build diagnostics
         if: always()
@@ -68,7 +81,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$GITHUB_WORKSPACE/mynotes-apk"
-          find "$PROJECT_DIR" -type f -name '*.apk' -path '*/build/outputs/apk/*' -exec cp {} "$GITHUB_WORKSPACE/mynotes-apk/" \;
+          find "$PROJECT_DIR" -type f -name '*.apk' -path '*/build/outputs/apk/*' -exec cp {} "$GITHUB_WORKSPACE/mynotes-apk/" \\;
           if [ -z "$(find "$GITHUB_WORKSPACE/mynotes-apk" -name '*.apk' -print -quit)" ]; then
             echo "::error::Build completed but no APK was found"
             exit 1
