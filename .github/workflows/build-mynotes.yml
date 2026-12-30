@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'mynotes-github .zip اهيرة.zip'
+      - 'mynotes (1).zip'
       - '.github/workflows/build-mynotes.yml'
 permissions:
   contents: read
@@ -22,7 +22,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          SOURCE_ZIP='mynotes-github .zip اهيرة.zip'
+          SOURCE_ZIP='mynotes (1).zip'
           test -f "$SOURCE_ZIP"
           mkdir -p "$GITHUB_WORKSPACE/mynotes-web"
           unzip -q "$SOURCE_ZIP" -d "$GITHUB_WORKSPACE/mynotes-web"
