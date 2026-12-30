@@ -26,8 +26,11 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/mynotes-source"
           unzip -q myNotes-final-source.zip -d "$GITHUB_WORKSPACE/mynotes-source"
           echo "Archive contents:"
-          find "$GITHUB_WORKSPACE/mynotes-source" -maxdepth 6 -type f | sort
-          SETTINGS="$(find "$GITHUB_WORKSPACE/mynotes-source" -type f \\( -name settings.gradle -o -name settings.gradle.kts \\) -print -quit)"
+          find "$GITHUB_WORKSPACE/mynotes-source" -maxdepth 10 -type f | sort
+          SETTINGS="$(find "$GITHUB_WORKSPACE/mynotes-source" -type f -name settings.gradle.kts -print -quit)"
+          if [ -z "$SETTINGS" ]; then
+            SETTINGS="$(find "$GITHUB_WORKSPACE/mynotes-source" -type f -name settings.gradle -print -quit)"
+          fi
           if [ -z "$SETTINGS" ]; then
             echo "::error::No Gradle settings file found in MyNotes ZIP"
             exit 1
@@ -37,6 +40,15 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
+      - name: Print project configuration
+        run: |
+          echo '--- settings ---'
+          cat settings.gradle.kts 2>/dev/null || cat settings.gradle
+          echo '--- root build ---'
+          cat build.gradle.kts 2>/dev/null || cat build.gradle
+          echo '--- app build ---'
+          cat app/build.gradle.kts 2>/dev/null || cat app/build.gradle
+        working-directory: ${{ env.PROJECT_DIR }}
       - name: Build debug APK
         run: gradle --no-daemon --stacktrace assembleDebug
         working-directory: ${{ env.PROJECT_DIR }}
@@ -45,7 +57,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$GITHUB_WORKSPACE/mynotes-apk"
-          find "$PROJECT_DIR" -type f -path '*/build/outputs/apk/*/*.apk' -exec cp {} "$GITHUB_WORKSPACE/mynotes-apk/" \\;
+          find "$PROJECT_DIR" -type f -name '*.apk' -path '*/build/outputs/apk/*' -exec cp {} "$GITHUB_WORKSPACE/mynotes-apk/" \;
           if [ -z "$(find "$GITHUB_WORKSPACE/mynotes-apk" -name '*.apk' -print -quit)" ]; then
             echo "::error::Build completed but no APK was found"
             exit 1
