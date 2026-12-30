@@ -1,4 +1,4 @@
-name: Build MyNotes APK
+name: Build MyNotes Android APK
 on:
   workflow_dispatch:
   push:
@@ -7,7 +7,6 @@ on:
       - '.github/workflows/build-mynotes.yml'
 permissions:
   contents: read
-  actions: read
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -25,49 +24,159 @@ jobs:
           set -euo pipefail
           SOURCE_ZIP='mynotes-github .zip اهيرة.zip'
           test -f "$SOURCE_ZIP"
-          mkdir -p "$GITHUB_WORKSPACE/mynotes-source"
-          unzip -q "$SOURCE_ZIP" -d "$GITHUB_WORKSPACE/mynotes-source"
-          echo "Archive contents:"
-          find "$GITHUB_WORKSPACE/mynotes-source" -maxdepth 10 -type f | sort
-          SETTINGS="$(find "$GITHUB_WORKSPACE/mynotes-source" -type f -name settings.gradle.kts -print -quit)"
-          if [ -z "$SETTINGS" ]; then
-            SETTINGS="$(find "$GITHUB_WORKSPACE/mynotes-source" -type f -name settings.gradle -print -quit)"
-          fi
-          if [ -z "$SETTINGS" ]; then
-            echo "::error::No Gradle settings file found in latest MyNotes ZIP"
-            exit 1
-          fi
-          echo "PROJECT_DIR=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
+          mkdir -p "$GITHUB_WORKSPACE/mynotes-web"
+          unzip -q "$SOURCE_ZIP" -d "$GITHUB_WORKSPACE/mynotes-web"
+          test -f "$GITHUB_WORKSPACE/mynotes-web/index.html"
+          echo '--- MyNotes README ---'
+          cat "$GITHUB_WORKSPACE/mynotes-web/README.md" || true
+          echo '--- MyNotes manifest ---'
+          cat "$GITHUB_WORKSPACE/mynotes-web/manifest.json" || true
+          echo '--- HTML title and scripts ---'
+          grep -Eio '<title>[^<]*|<script[^>]+src=["'"'][^"'"']+' "$GITHUB_WORKSPACE/mynotes-web/index.html" | head -80 || true
+      - name: Create Android WebView project
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT="$GITHUB_WORKSPACE/mynotes-android"
+          mkdir -p "$PROJECT/app/src/main/java/com/noqett/mynotes" "$PROJECT/app/src/main/assets"
+          cp -a "$GITHUB_WORKSPACE/mynotes-web/." "$PROJECT/app/src/main/assets/"
+          cat > "$PROJECT/settings.gradle" <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
+          rootProject.name = "MyNotes"
+          include(":app")
+          EOF
+          cat > "$PROJECT/build.gradle" <<'EOF'
+          plugins {
+              id 'com.android.application' version '8.7.3' apply false
+          }
+          EOF
+          cat > "$PROJECT/gradle.properties" <<'EOF'
+          org.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          android.nonTransitiveRClass=true
+          EOF
+          cat > "$PROJECT/app/build.gradle" <<'EOF'
+          plugins {
+              id 'com.android.application'
+          }
+          android {
+              namespace 'com.noqett.mynotes'
+              compileSdk 35
+              defaultConfig {
+                  applicationId 'com.noqett.mynotes'
+                  minSdk 23
+                  targetSdk 35
+                  versionCode 1
+                  versionName '1.0'
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+          }
+          EOF
+          cat > "$PROJECT/app/src/main/AndroidManifest.xml" <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <application
+                  android:allowBackup="true"
+                  android:label="MyNotes"
+                  android:theme="@android:style/Theme.Material.Light.NoActionBar"
+                  android:usesCleartextTraffic="true">
+                  <activity
+                      android:name=".MainActivity"
+                      android:configChanges="orientation|screenSize|keyboardHidden"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+          cat > "$PROJECT/app/src/main/java/com/noqett/mynotes/MainActivity.java" <<'EOF'
+          package com.noqett.mynotes;
+          import android.app.Activity;
+          import android.content.Intent;
+          import android.net.Uri;
+          import android.os.Bundle;
+          import android.webkit.ValueCallback;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+          import android.view.ViewGroup;
+          import android.widget.FrameLayout;
+          public class MainActivity extends Activity {
+              private WebView webView;
+              private ValueCallback<Uri[]> fileCallback;
+              private static final int FILE_PICKER = 1001;
+              @Override public void onCreate(Bundle state) {
+                  super.onCreate(state);
+                  FrameLayout root = new FrameLayout(this);
+                  webView = new WebView(this);
+                  webView.setLayoutParams(new FrameLayout.LayoutParams(
+                      ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                  WebSettings settings = webView.getSettings();
+                  settings.setJavaScriptEnabled(true);
+                  settings.setDomStorageEnabled(true);
+                  settings.setDatabaseEnabled(true);
+                  settings.setAllowFileAccess(true);
+                  settings.setAllowContentAccess(true);
+                  settings.setJavaScriptCanOpenWindowsAutomatically(true);
+                  settings.setSupportMultipleWindows(false);
+                  settings.setBuiltInZoomControls(false);
+                  settings.setDisplayZoomControls(false);
+                  settings.setLoadsImagesAutomatically(true);
+                  settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+                  webView.setWebViewClient(new WebViewClient());
+                  webView.setWebChromeClient(new WebChromeClient() {
+                      @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                          if (fileCallback != null) fileCallback.onReceiveValue(null);
+                          fileCallback = callback;
+                          Intent intent = params.createIntent();
+                          try { startActivityForResult(intent, FILE_PICKER); }
+                          catch (Exception e) { fileCallback = null; return false; }
+                          return true;
+                      }
+                  });
+                  root.addView(webView);
+                  setContentView(root);
+                  webView.loadUrl("file:///android_asset/index.html");
+              }
+              @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+                  super.onActivityResult(requestCode, resultCode, data);
+                  if (requestCode == FILE_PICKER && fileCallback != null) {
+                      Uri[] result = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
+                      fileCallback.onReceiveValue(result);
+                      fileCallback = null;
+                  }
+              }
+              @Override public void onBackPressed() {
+                  if (webView != null && webView.canGoBack()) webView.goBack();
+                  else super.onBackPressed();
+              }
+              @Override protected void onDestroy() {
+                  if (fileCallback != null) fileCallback.onReceiveValue(null);
+                  if (webView != null) { webView.destroy(); webView = null; }
+                  super.onDestroy();
+              }
+          }
+          EOF
+          echo "Android wrapper created. Bundled source files:"
+          find "$PROJECT/app/src/main/assets" -maxdepth 2 -type f | sort
       - name: Install Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Print project configuration
-        run: |
-          echo '--- settings ---'
-          cat settings.gradle.kts 2>/dev/null || cat settings.gradle
-          echo '--- root build ---'
-          cat build.gradle.kts 2>/dev/null || cat build.gradle
-          echo '--- app build ---'
-          cat app/build.gradle.kts 2>/dev/null || cat app/build.gradle
-        working-directory: ${{ env.PROJECT_DIR }}
-      - name: Align Java bytecode target with Kotlin
-        shell: bash
-        run: |
-          cat > "$GITHUB_WORKSPACE/mynotes-jvm-target.init.gradle" <<'EOF'
-          allprojects {
-              tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
-                  sourceCompatibility = '17'
-                  targetCompatibility = '17'
-              }
-          }
-          EOF
-      - name: Build debug APK
+      - name: Build MyNotes APK
         shell: bash
         run: |
           set -o pipefail
-          gradle --no-daemon --init-script "$GITHUB_WORKSPACE/mynotes-jvm-target.init.gradle" --stacktrace --info assembleDebug 2>&1 | tee "$GITHUB_WORKSPACE/mynotes-build.log"
-        working-directory: ${{ env.PROJECT_DIR }}
+          cd "$GITHUB_WORKSPACE/mynotes-android"
+          gradle --no-daemon --stacktrace assembleDebug 2>&1 | tee "$GITHUB_WORKSPACE/mynotes-build.log"
       - name: Upload build diagnostics
         if: always()
         uses: actions/upload-artifact@v4
@@ -76,20 +185,10 @@ jobs:
           path: mynotes-build.log
           if-no-files-found: ignore
           retention-days: 7
-      - name: Collect APK
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$GITHUB_WORKSPACE/mynotes-apk"
-          find "$PROJECT_DIR" -type f -name '*.apk' -path '*/build/outputs/apk/*' -exec cp {} "$GITHUB_WORKSPACE/mynotes-apk/" \\;
-          if [ -z "$(find "$GITHUB_WORKSPACE/mynotes-apk" -name '*.apk' -print -quit)" ]; then
-            echo "::error::Build completed but no APK was found"
-            exit 1
-          fi
       - name: Upload MyNotes APK
         uses: actions/upload-artifact@v4
         with:
           name: MyNotes-debug-apk
-          path: mynotes-apk/*.apk
+          path: mynotes-android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
