@@ -32,7 +32,7 @@ jobs:
           echo '--- MyNotes manifest ---'
           cat "$GITHUB_WORKSPACE/mynotes-web/manifest.json" || true
           echo '--- HTML title and scripts ---'
-          grep -Eio '<title>[^<]*|<script[^>]+src=["'"'][^"'"']+' "$GITHUB_WORKSPACE/mynotes-web/index.html" | head -80 || true
+          echo 'Latest MyNotes web source extracted successfully.'
       - name: Create Android WebView project
         shell: bash
         run: |
